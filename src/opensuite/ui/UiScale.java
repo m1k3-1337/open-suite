@@ -49,6 +49,8 @@ public final class UiScale {
      * overrides this, so choosing a scale once makes the choice stick.
      */
     public static double detect() {
+        // macOS scales for the display itself (Retina), and takes no fractional scale from Java.
+        if (opensuite.core.Os.MAC) return 1.0;
         try {
             java.awt.GraphicsConfiguration gc = java.awt.GraphicsEnvironment
                     .getLocalGraphicsEnvironment().getDefaultScreenDevice()
@@ -108,7 +110,13 @@ public final class UiScale {
         try {
             ProcessHandle.Info info = ProcessHandle.current().info();
             List<String> cmd = new ArrayList<>();
-            if (info.command().isPresent()) {
+            // Windows tells a process its program but not its arguments, which is all a
+            // packaged launcher needs; a plain java started by hand is rebuilt below.
+            boolean bareJava = info.arguments().isEmpty() && info.command().map(c -> {
+                String n = new java.io.File(c).getName().toLowerCase(java.util.Locale.ROOT);
+                return n.equals("java.exe") || n.equals("javaw.exe") || n.equals("java");
+            }).orElse(false);
+            if (info.command().isPresent() && !bareJava) {
                 cmd.add(info.command().get());
                 info.arguments().ifPresent(a -> java.util.Collections.addAll(cmd, a));
             } else {
@@ -121,9 +129,15 @@ public final class UiScale {
                 cmd.add("opensuite.ui.Main");
                 if (args != null) java.util.Collections.addAll(cmd, args);
             }
+            // The packaged Windows launcher is handed the project it was opened with again.
+            if (opensuite.core.Os.WINDOWS && info.arguments().isEmpty() && !bareJava && args != null) java.util.Collections.addAll(cmd, args);
             ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
-            String opts = (Math.abs(s - 1.0) > 0.001 ? "-Dsun.java2d.uiScale=" + s + " " : "")
+            // On a Mac the scale is applied to the font size instead (Theme.baseFontSize).
+            String opts = (Math.abs(s - 1.0) > 0.001 && !opensuite.core.Os.MAC ? "-Dsun.java2d.uiScale=" + s + " " : "")
                     + "-Dopensuite.scaled=" + s;
+            // The memory limit too, for a launcher that cannot read it itself (the macOS app).
+            int mb = opensuite.core.Launch.memoryFileMb();
+            if (mb > 0) opts += " -Xmx" + mb + "m";
             String prior = pb.environment().get("JAVA_TOOL_OPTIONS");
             pb.environment().put("JAVA_TOOL_OPTIONS",
                     (prior == null || prior.isBlank() ? "" : prior + " ") + opts);

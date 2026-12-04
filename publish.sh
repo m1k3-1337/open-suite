@@ -3,8 +3,9 @@
 #
 # Run this only after the AppImage in dist/ has been tested by hand.
 #
-# A release is exactly one file, the AppImage, which carries the Java runtime
-# and the scan engine. Nothing is ever shipped with parts missing, so the jar
+# This publishes the AppImage, which carries the Java runtime and the scan
+# engine. The macOS disk image and the Windows zip are attached to the release
+# by hand afterwards (see MAINTAINING.md). Nothing is ever shipped with parts missing, so the jar
 # is not published. The asset keeps a fixed name, so the permanent link
 #   https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
 # always serves the newest release. The version is the release tag, and the
@@ -45,7 +46,7 @@ gh release create "$TS" "$STAGE/opensuite-x86_64.appimage" \
 
 echo ">> verifying"
 for name in opensuite-x86_64.appimage; do
-    local_sum="$(sha256sum "$STAGE/$name" | cut -d' ' -f1)"
+    local_sum="$( { sha256sum "$STAGE/$name" 2>/dev/null || shasum -a 256 "$STAGE/$name"; } | cut -d' ' -f1)"
     remote_sum="$(gh release view "$TS" --repo "$REPO" --json assets \
         --jq ".assets[] | select(.name==\"$name\") | .digest" | sed 's/^sha256://')"
     target="$(curl -sI "https://github.com/$REPO/releases/latest/download/$name" \

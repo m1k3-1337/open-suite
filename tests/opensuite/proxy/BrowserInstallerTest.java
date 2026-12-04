@@ -75,6 +75,12 @@ public final class BrowserInstallerTest {
             Expect.isTrue(v.contains("CHROMIUM_REVISION=" + BrowserInstaller.REVISION), "revision");
             Expect.isTrue(v.contains("CHROMIUM_CHROME_SHA256=" + BrowserInstaller.CHROME_SHA256), "browser checksum");
             Expect.isTrue(v.contains("CHROMIUM_DRIVER_SHA256=" + BrowserInstaller.DRIVER_SHA256), "driver checksum");
+            Expect.isTrue(v.contains("CHROMIUM_REVISION_MAC_ARM=" + BrowserInstaller.MAC_REVISION), "mac revision");
+            Expect.isTrue(v.contains("CHROMIUM_CHROME_SHA256_MAC_ARM=" + BrowserInstaller.MAC_CHROME_SHA256), "mac browser checksum");
+            Expect.isTrue(v.contains("CHROMIUM_DRIVER_SHA256_MAC_ARM=" + BrowserInstaller.MAC_DRIVER_SHA256), "mac driver checksum");
+            Expect.isTrue(v.contains("CHROMIUM_REVISION_WINDOWS=" + BrowserInstaller.WIN_REVISION), "windows revision");
+            Expect.isTrue(v.contains("CHROMIUM_CHROME_SHA256_WINDOWS=" + BrowserInstaller.WIN_CHROME_SHA256), "windows browser checksum");
+            Expect.isTrue(v.contains("CHROMIUM_DRIVER_SHA256_WINDOWS=" + BrowserInstaller.WIN_DRIVER_SHA256), "windows driver checksum");
         });
 
         Harness.test("a download that does not match its checksum is refused", () -> {
@@ -90,13 +96,32 @@ public final class BrowserInstallerTest {
             Path good = unchecked(() -> zip(dir, "good.zip", "app/chrome", elf, "app/run.sh", "#!/bin/sh\n".getBytes(), "app/data.pak", "data".getBytes()));
             Path out = dir.resolve("out");
             Expect.isNull(failure(() -> BrowserInstaller.unzip(good, out, () -> false)), "unpacks");
-            Expect.isTrue(Files.isExecutable(out.resolve("app/chrome")), "the program runs");
-            Expect.isTrue(Files.isExecutable(out.resolve("app/run.sh")), "the script runs");
-            Expect.isFalse(Files.isExecutable(out.resolve("app/data.pak")), "data is left as data");
+            // On a Mac the archive's own file modes are kept rather than guessed from the content.
+            if (!opensuite.core.Os.MAC) {
+                Expect.isTrue(Files.isExecutable(out.resolve("app/chrome")), "the program runs");
+                Expect.isTrue(Files.isExecutable(out.resolve("app/run.sh")), "the script runs");
+            }
+            // Windows has no runnable mark: every file there counts as runnable.
+            if (!opensuite.core.Os.WINDOWS) Expect.isFalse(Files.isExecutable(out.resolve("app/data.pak")), "data is left as data");
             Path bad = unchecked(() -> zip(dir, "bad.zip", "../escaped", "x".getBytes()));
             Expect.isTrue(failure(() -> BrowserInstaller.unzip(bad, dir.resolve("out2"), () -> false)) != null, "a path outside is refused");
             Expect.isFalse(Files.exists(dir.resolve("escaped")), "and nothing was written there");
             Expect.isTrue(failure(() -> BrowserInstaller.unzip(good, dir.resolve("out3"), () -> true)) != null, "cancelling stops it");
+        });
+
+        if (opensuite.core.Os.MAC) Harness.test("a macOS app bundle keeps its links and modes", () -> {
+            Path dir = unchecked(() -> Files.createTempDirectory("otbi"));
+            Path app = dir.resolve("src/A.app/Contents");
+            unchecked(() -> Files.createDirectories(app.resolve("Versions/1")));
+            unchecked(() -> Files.writeString(app.resolve("Versions/1/run"), "#!/bin/sh\n"));
+            app.resolve("Versions/1/run").toFile().setExecutable(true);
+            unchecked(() -> Files.createSymbolicLink(app.resolve("Versions/Current"), Path.of("1")));
+            Path z = dir.resolve("a.zip");
+            unchecked(() -> new ProcessBuilder("/usr/bin/zip", "-qry", z.toString(), "A.app").directory(dir.resolve("src").toFile()).start().waitFor());
+            Path out = dir.resolve("out");
+            Expect.isNull(failure(() -> BrowserInstaller.unzip(z, out, () -> false)), "unpacks");
+            Expect.isTrue(Files.isSymbolicLink(out.resolve("A.app/Contents/Versions/Current")), "the link is a link");
+            Expect.isTrue(Files.isExecutable(out.resolve("A.app/Contents/Versions/Current/run")), "the program runs through it");
         });
     }
 }

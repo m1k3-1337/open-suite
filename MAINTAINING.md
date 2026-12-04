@@ -47,7 +47,7 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage is the only published artefact)
+## Release (the AppImage, with the macOS disk image and the Windows zip beside it)
 
 ```
 ./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
@@ -70,6 +70,83 @@ Test the AppImage by hand, then publish:
   permanent link
   `https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage`
   resolves to the new tag.
+
+### The macOS app
+
+A release also carries the Mac disk image, `opensuite-macos-arm64.dmg`, attached
+by hand with `gh release upload <tag> opensuite-macos-arm64.dmg`, so
+`https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg`
+serves the newest one. Build it locally (below) or
+run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
+GitHub: on an Apple Silicon runner it fetches the pinned JDK, engine and
+browser, runs `./package-macos.sh`, runs `tools/smoke-test-macos.sh` against the
+app (proxy over HTTP and HTTPS, a REST-started scan that must find a reflected
+XSS through the browser crawl, and no engine or browser left running once the
+app is killed), and keeps `opensuite-macos-arm64.dmg` as a workflow artifact. Left
+as it is, it never touches a release: download the artifact and attach it
+yourself. Or name a release in the workflow's "release" box (a draft is fine)
+and the tested image is attached to it straight from the runner. Set
+`OPENSUITE_BUILD` to the release tag when packaging, so the app carries the same
+build identifier as the AppImage.
+
+To build it locally on an Apple Silicon Mac:
+
+```
+./fetch-zap.sh && ./fetch-browser.sh   # the Mac builds of the engine add-ons and Chromium
+./package-macos.sh                       # -> dist/opensuite-macos-arm64.dmg
+tools/smoke-test-macos.sh                # optional; turns on the REST API in your settings
+```
+
+The app is signed ad hoc, not with an Apple Developer ID, and is not notarised:
+users allow the first start under System Settings > Privacy & Security > Open
+Anyway. The Mac pins its own Chromium revision (`CHROMIUM_REVISION_MAC_ARM` in
+`tools/versions`), because snapshots are not built for every revision on every
+platform; bump it with the nearest `Mac_Arm` build to the Linux revision.
+
+### The Windows app
+
+The Windows zip is attached to a release by hand, under the fixed name
+`opensuite-windows-x64.zip`, so its permanent link also serves the newest
+release:
+
+```
+gh release upload <timestamp> opensuite-windows-x64.zip --repo scottsturrock/open-suite
+```
+
+Build it in Git Bash on 64-bit Windows, or run the **Windows app** workflow
+(`.github/workflows/windows-app.yml`) by hand on GitHub: it fetches the pinned
+JDK, engine and browser, runs `./package-windows.sh`, runs
+`tools/smoke-test-windows.ps1` against the app (proxy over HTTP and HTTPS, a
+REST-started scan that must find a reflected XSS through the browser crawl, and
+no engine or browser left running once the app is killed), and keeps
+`opensuite-windows-x64.zip` as a workflow artifact. Left as it is, it never
+touches a release: download the artifact, test it by hand and attach it
+yourself. Or name a release in the workflow's "release" box (a draft is fine)
+and the tested zip is attached to it straight from the runner.
+
+To build it locally on Windows, in Git Bash:
+
+```
+./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh   # the Windows JDK and Chromium
+./package-windows.sh                                      # -> dist/opensuite-windows-x64.zip
+powershell -ExecutionPolicy Bypass -File tools/smoke-test-windows.ps1   # optional; turns on the REST API in your settings
+```
+
+The zip holds one folder, `OpenSuite`, with `OpenSuite.exe`, its Java runtime,
+the release jar and the browser. Nothing is installed: it runs from wherever it
+is unpacked. The program is not signed, so Windows SmartScreen asks once before
+the first start (More info > Run anyway). Windows pins its own Chromium revision
+(`CHROMIUM_REVISION_WINDOWS` in `tools/versions`), like the Mac.
+
+Three things differ on Windows, each in one place in the code. There is no
+shell for the engine's watchdog script, so `opensuite.engine.EngineGuardian`, a
+small Java process, holds the lifeline instead and does the same clean-up. The
+browser cannot be handed a private pipe, so Open Suite speaks to it over the
+browser's own debugging socket, on this machine only, on a port the browser
+picks. And the CA key is kept to its owner through the file's access list.
+
+The icon, `icon/opensuite.ico`, is made from the PNGs in
+`src/opensuite/ui/icons/`; make it again if they change.
 
 ## Critical: AppImage portability (glibc)
 
@@ -245,9 +322,10 @@ box, and it is the release tag.
 
 ## Known limitations and scope
 
-- **Linux x86_64 only.** The release is a single x86_64 Linux AppImage; there are no
-  Windows, macOS or ARM builds. The code is portable Java, but the packaging, the
-  bundled runtime and the AppImage target are x86_64 Linux.
+- **Linux x86_64, Apple Silicon macOS and 64-bit Windows only.** The release is an x86_64 Linux
+  AppImage, an arm64 macOS disk image and an x64 Windows zip. There are no Intel Mac or Linux ARM builds. The code is
+  portable Java, but the packaging, the bundled runtime and the browser are
+  pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
   mainstream distributions from roughly 2014 onward.
 - **The testing browser is part of the release**, inside the AppImage. On systems

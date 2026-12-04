@@ -7,6 +7,10 @@
 <p>
 <a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-EC673A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
 &nbsp;
+<a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20Silicon)-EC673A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Apple Silicon Macs"></a>
+&nbsp;
+<a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip"><img src="https://img.shields.io/badge/Download-Windows-EC673A?style=for-the-badge&labelColor=414143&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xIDFoMTAuNXYxMC41SDF6TTEyLjUgMUgyM3YxMC41SDEyLjV6TTEgMTIuNWgxMC41VjIzSDF6TTEyLjUgMTIuNUgyM1YyM0gxMi41eiIvPjwvc3ZnPg%3D%3D" alt="Download the latest zip for 64-bit Windows"></a>
+&nbsp;
 <a href="https://github.com/scottsturrock/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-414143?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
 &nbsp;
 <a href="https://github.com/scottsturrock/open-suite/stargazers"><img src="https://img.shields.io/github/stars/scottsturrock/open-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&labelColor=414143&color=EC673A" alt="Star on GitHub"></a>
@@ -168,7 +172,7 @@ and the report lists the findings site by site.
 - **Proxy-first by design** - intercept, replay and edit live traffic, with the whole toolset one click away.
 - **Detection that stands up** - crawl and audit with the proven OWASP ZAP engine, so the findings hold up.
 - **Everything in one window** - repeater, intruder, sequencer, decoder, comparer, collaborator and a full logger.
-- **One self-contained file** - every release is a single Linux AppImage with its own runtime, the scan engine and the testing browser built in; download it and run it.
+- **One self-contained file** - every release is one download per system (a Linux AppImage, a Mac disk image, a Windows zip) with its own runtime, the scan engine and the testing browser built in; download it and run it.
 - **Open and hackable** - AGPL v3.0: read it, change it, extend it, with no gate on its core capabilities.
 - **Guided from the start** - open or create a project at launch, then drive crawl-and-audit scans through a step-by-step wizard.
 - **Scans that stay logged in** - scan with your browser's session or a login of the scan's own, and mark text in a real response as the proof of being logged in; when it stops coming back the scan pauses, logs in again and resumes.
@@ -230,9 +234,43 @@ chmod +x opensuite-x86_64.appimage
 ```
 
 The download is complete: the Java runtime, the scan engine and the testing
-browser are inside the file and set themselves up on first use. Every release is
+browser are inside the file and set themselves up on first use. Every Linux release is
 this one AppImage, so nothing ships with parts missing and nothing is fetched
 later.
+
+### macOS (Apple Silicon)
+
+**[Download the latest Mac disk image](https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg)**
+(macOS 12 or later, Apple Silicon). Open it and drag **Open Suite** to
+Applications. Like the AppImage it carries its own Java runtime, the scan
+engine and the browser.
+
+The app is signed but not notarised by Apple, so macOS refuses the first start
+once. Open **System Settings > Privacy & Security**, click **Open Anyway** beside
+the note about Open Suite, and confirm; it starts normally from then on.
+
+On a Mac, Cmd does what Ctrl does in every shortcut, and the menus sit in the
+window under the system title bar (Settings > User interface > Display can merge
+them into Open Suite's own title bar instead).
+
+The Mac version is new. If something does not work on your Mac, please
+[open an issue](https://github.com/scottsturrock/open-suite/issues) and say which
+Mac and macOS version you have.
+
+### Windows (64-bit)
+
+**[Download the latest Windows zip](https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip)**
+(Windows 10 or 11, 64-bit). Unpack it anywhere and run **OpenSuite.exe** in the
+**OpenSuite** folder. Nothing is installed: like the AppImage it carries its own
+Java runtime, the scan engine and the browser, and it runs from wherever the
+folder is.
+
+The program is not signed, so Windows SmartScreen asks once before the first
+start. Click **More info**, then **Run anyway**; it starts normally from then on.
+
+The Windows version is new. If something does not work on your machine, please
+[open an issue](https://github.com/scottsturrock/open-suite/issues) and say which
+Windows version you have.
 
 The fastest way to test a target is the built-in browser: on the **Proxy** tab
 click **open browser**. It launches a bundled Chromium in an isolated profile,
@@ -253,7 +291,10 @@ to install it for all users instead.
 
 Releasing is a maintainer job, described in
 [MAINTAINING.md](MAINTAINING.md): `./release.sh` builds the self-contained
-release jar and `./package-appimage.sh` packs the AppImage that is published.
+release jar, `./package-appimage.sh` packs the AppImage that is published, and
+`./package-macos.sh` builds the Mac disk image (on an Apple Silicon Mac, or by
+hand with the macOS app workflow), and `./package-windows.sh` builds the Windows
+zip (in Git Bash on Windows, or by hand with the Windows app workflow).
 
 The only compiled-in dependencies are BouncyCastle (the proxy CA) and a Brotli
 decoder. The scan engine, testing browser and a portable JDK are fetched on
@@ -279,8 +320,9 @@ Yes, along with HTTP history, a target site map and scope, a sequencer, a decode
 comparer and a full traffic logger, all in one window.
 
 **Which platforms does it run on?**
-Today Open Suite ships as a single self-contained Linux AppImage. It needs nothing
-installed: the Java runtime and the scan engine are inside the file.
+Linux (one AppImage), Apple Silicon Macs (a disk image) and 64-bit Windows (a zip).
+Each download needs nothing installed: the Java runtime, the scan engine and the
+testing browser are inside it.
 
 **How much memory does it use?**
 The figure at the bottom right of the window is the total for everything Open Suite
